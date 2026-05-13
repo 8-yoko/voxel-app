@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>Three.js Test</title>
+
+<style>
+body {
+  margin: 0;
+  overflow: hidden;
+}
+</style>
+
+<!-- import map -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+</head>
+<body>
+
+<script type="module">
+
+import * as THREE from 'three';
+import { OrbitControls }
+from 'three/addons/controls/OrbitControls.js';
+
+// シーン
+const scene = new THREE.Scene();
+
+scene.background =
+  new THREE.Color(0xf0f0f0);
+
+// カメラ
+const camera =
+  new THREE.PerspectiveCamera(
+    60,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    1000
+  );
+
+camera.position.set(10,10,10);
+
+// レンダラー
+const renderer =
+  new THREE.WebGLRenderer({
+    antialias: true
+  });
+
+renderer.setSize(
+  window.innerWidth,
+  window.innerHeight
+);
+
+document.body.appendChild(
+  renderer.domElement
+);
+
+// OrbitControls
+const controls =
+  new OrbitControls(
+    camera,
+    renderer.domElement
+  );
+
+controls.target.set(0,0,0);
+controls.update();
+const raycaster = new THREE.Raycaster();
+
+const mouse = new THREE.Vector2();
+
+// ライト
+scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+
+const light = new THREE.DirectionalLight(0xffffff, 0.8);
+light.position.set(5, 10, 5);
+scene.add(light);
+
+// ブロック
+const geometry =
+  new THREE.BoxGeometry(1,1,1);
+
+const material =
+  new THREE.MeshStandardMaterial({
+    color: 0x7ec8ff
+  });
+const blocks = [];
+for (let x=0;x<5;x++) {
+  for (let y=0;y<3;y++) {
+    for (let z=0;z<4;z++) {
+
+      const cube =
+        new THREE.Mesh(
+          geometry,
+          material
+        );
+
+      cube.position.set(
+        x - 2,
+        y - 1,
+        z - 1.5
+      );
+
+      const edges =
+        new THREE.EdgesGeometry(
+          geometry
+        );
+
+      const line =
+        new THREE.LineSegments(
+          edges,
+          new THREE.LineBasicMaterial({
+            color: 0x000000
+          })
+        );
+
+      cube.add(line);
+      scene.add(cube);
+      blocks.push(cube);
+    }
+  }
+}
+
+// アニメーション
+
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update(); 
+  renderer.render(scene, camera);
+}
+
+
+window.addEventListener("mousedown", (event) => {
+
+  event.preventDefault();
+
+  mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+  mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+  raycaster.setFromCamera(mouse, camera);
+
+  // ★ falseにする（超重要）
+  const intersects =
+    raycaster.intersectObjects(blocks, false);
+
+  if (intersects.length === 0) return;
+
+  const hit = intersects[0];
+
+  let target = hit.object;
+
+  // line対策
+  if (target.type === "LineSegments") {
+    target = target.parent;
+  }
+
+  // 左クリック（削除）
+  if (event.button === 0) {
+
+    scene.remove(target);
+
+    const index = blocks.indexOf(target);
+    if (index !== -1) blocks.splice(index, 1);
+  }
+
+  // 右クリック（追加）
+ if (event.button === 2) {
+
+  const hit = intersects[0];
+  const normal = hit.face.normal.clone();
+
+  const nextPos = target.position.clone();
+  nextPos.add(normal);
+
+  // 範囲制限
+  if (
+    nextPos.x < -2 || nextPos.x > 2 ||
+    nextPos.y < -1 || nextPos.y > 1 ||
+    nextPos.z < -1.5 || nextPos.z > 2.5
+  ) {
+    return;
+  }
+
+  const newBlock = new THREE.Mesh(geometry, material);
+
+  newBlock.position.copy(nextPos);
+
+  const edges = new THREE.EdgesGeometry(geometry);
+
+  const line = new THREE.LineSegments(
+    edges,
+    new THREE.LineBasicMaterial({ color: 0x000000 })
+  );
+
+  newBlock.add(line);
+
+  scene.add(newBlock);
+  blocks.push(newBlock);
+}
+});
+
+window.addEventListener(
+  "contextmenu",
+  e => e.preventDefault()
+);
+animate();
+
+</script>
+
+</body>
+</html>

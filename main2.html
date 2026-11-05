@@ -82,6 +82,19 @@ const light = new THREE.DirectionalLight(0xffffff, 0.8);
 light.position.set(5, 10, 5);
 scene.add(light);
 
+
+// 地面（見えない）
+const plane = new THREE.Mesh(
+  new THREE.PlaneGeometry(50, 50),
+  new THREE.MeshBasicMaterial({ visible: false })
+);
+
+// 横向きにする
+plane.rotation.x = -Math.PI / 2;
+
+// シーンに追加
+scene.add(plane);
+
 // ブロック
 const geometry =
   new THREE.BoxGeometry(1,1,1);
@@ -91,6 +104,7 @@ const material =
     color: 0x7ec8ff
   });
 const blocks = [];
+const deletedBlocks = [];
 for (let x=0;x<5;x++) {
   for (let y=0;y<3;y++) {
     for (let z=0;z<4;z++) {
@@ -147,7 +161,7 @@ window.addEventListener("mousedown", (event) => {
 
   // ★ falseにする（超重要）
   const intersects =
-    raycaster.intersectObjects(blocks, false);
+   raycaster.intersectObjects([...blocks, plane], true);
 
   if (intersects.length === 0) return;
 
@@ -160,42 +174,51 @@ window.addEventListener("mousedown", (event) => {
     target = target.parent;
   }
 
-  // 左クリック（削除）
-  if (event.button === 0) {
+ // 左クリック（削除）
+if (event.button === 0) {
 
-    scene.remove(target);
+  deletedBlocks.push({
+    x: target.position.x,
+    y: target.position.y,
+    z: target.position.z
+  });
 
-    const index = blocks.indexOf(target);
-    if (index !== -1) blocks.splice(index, 1);
-  }
+  scene.remove(target);
 
-  // 右クリック（追加）
- if (event.button === 2) {
+  const index = blocks.indexOf(target);
+  if (index !== -1) blocks.splice(index, 1);
+}
 
-  const hit = intersects[0];
-  const normal = hit.face.normal.clone();
+ // 右クリック（復元）
+if (event.button === 2) {
 
-  const nextPos = target.position.clone();
-  nextPos.add(normal);
+const lastDeleted = deletedBlocks.pop();
 
-  // 範囲制限
-  if (
-    nextPos.x < -2 || nextPos.x > 2 ||
-    nextPos.y < -1 || nextPos.y > 1 ||
-    nextPos.z < -1.5 || nextPos.z > 2.5
-  ) {
-    return;
-  }
 
-  const newBlock = new THREE.Mesh(geometry, material);
+if (!lastDeleted) {
+  return;
+}
 
-  newBlock.position.copy(nextPos);
+  const newBlock = new THREE.Mesh(
+    geometry,
+    material
+  );
 
-  const edges = new THREE.EdgesGeometry(geometry);
+  newBlock.position.set(
+    lastDeleted.x,
+    lastDeleted.y,
+    lastDeleted.z
+  );
+
+  const edges = new THREE.EdgesGeometry(
+    geometry
+  );
 
   const line = new THREE.LineSegments(
     edges,
-    new THREE.LineBasicMaterial({ color: 0x000000 })
+    new THREE.LineBasicMaterial({
+      color: 0x000000
+    })
   );
 
   newBlock.add(line);
